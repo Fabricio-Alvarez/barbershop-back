@@ -1,0 +1,271 @@
+openapi: 3.0.3
+info:
+  title: BarberShop Appointments API
+  version: 1.0.0
+  description: API REST para disponibilidad pública y administración de citas de una peluquería.
+servers:
+  - url: http://localhost:3000/api/v1
+    description: Desarrollo local
+tags:
+  - name: System
+  - name: Public
+  - name: Auth
+  - name: Admin
+paths:
+  /health:
+    get:
+      tags: [System]
+      summary: Verifica API y base de datos
+      responses:
+        '200':
+          description: Servicio disponible
+  /availability:
+    get:
+      tags: [Public]
+      summary: Obtiene siete días de disponibilidad
+      parameters:
+        - in: query
+          name: weekStart
+          required: true
+          schema: { type: string, format: date }
+          example: '2026-08-17'
+      responses:
+        '200':
+          description: Horarios, zona horaria y estado de disponibilidad
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  data:
+                    type: object
+                    properties:
+                      timezone: { type: string, example: America/Costa_Rica }
+                      weekStart: { type: string, format: date }
+                      slots:
+                        type: array
+                        items: { $ref: '#/components/schemas/AvailabilitySlot' }
+        '422': { $ref: '#/components/responses/ValidationError' }
+        '429': { $ref: '#/components/responses/RateLimitError' }
+  /appointments:
+    post:
+      tags: [Public]
+      summary: Reserva una cita de una hora
+      description: La base de datos rechaza atómicamente reservas activas duplicadas.
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: '#/components/schemas/CreateAppointment' }
+      responses:
+        '201':
+          description: Cita creada
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/AppointmentResponse' }
+        '409':
+          description: El horario ya no está disponible
+        '413': { $ref: '#/components/responses/PayloadTooLargeError' }
+        '422': { $ref: '#/components/responses/ValidationError' }
+        '429': { $ref: '#/components/responses/RateLimitError' }
+  /auth/login:
+    post:
+      tags: [Auth]
+      summary: Autentica un administrador
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [email, password]
+              properties:
+                email: { type: string, format: email }
+                password: { type: string, format: password }
+      responses:
+        '200':
+          description: JWT y perfil del administrador
+        '401': { $ref: '#/components/responses/AuthError' }
+        '413': { $ref: '#/components/responses/PayloadTooLargeError' }
+        '429': { $ref: '#/components/responses/RateLimitError' }
+  /auth/me:
+    get:
+      tags: [Auth]
+      summary: Obtiene el administrador autenticado
+      security: [{ bearerAuth: [] }]
+      responses:
+        '200': { description: Perfil del administrador }
+        '401': { $ref: '#/components/responses/AuthError' }
+        '429': { $ref: '#/components/responses/RateLimitError' }
+  /admin/appointments:
+    get:
+      tags: [Admin]
+      summary: Lista y filtra citas
+      security: [{ bearerAuth: [] }]
+      parameters:
+        - { in: query, name: from, schema: { type: string, format: date-time } }
+        - { in: query, name: to, schema: { type: string, format: date-time } }
+        - { in: query, name: status, schema: { $ref: '#/components/schemas/AppointmentStatus' } }
+        - { in: query, name: search, schema: { type: string, maxLength: 100 } }
+        - { in: query, name: page, schema: { type: integer, minimum: 1, default: 1 } }
+        - {
+            in: query,
+            name: limit,
+            schema: { type: integer, minimum: 1, maximum: 100, default: 20 },
+          }
+      responses:
+        '200': { description: Página de citas }
+        '401': { $ref: '#/components/responses/AuthError' }
+        '429': { $ref: '#/components/responses/RateLimitError' }
+  /admin/appointments/{id}:
+    parameters:
+      - in: path
+        name: id
+        required: true
+        schema: { type: string, format: uuid }
+    get:
+      tags: [Admin]
+      summary: Obtiene una cita
+      security: [{ bearerAuth: [] }]
+      responses:
+        '200':
+          description: Cita encontrada
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/AppointmentResponse' }
+        '404': { $ref: '#/components/responses/NotFoundError' }
+        '429': { $ref: '#/components/responses/RateLimitError' }
+    patch:
+      tags: [Admin]
+      summary: Edita datos u horario de una cita
+      security: [{ bearerAuth: [] }]
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: '#/components/schemas/UpdateAppointment' }
+      responses:
+        '200': { description: Cita actualizada }
+        '409': { description: El nuevo horario está ocupado }
+        '422': { $ref: '#/components/responses/ValidationError' }
+        '429': { $ref: '#/components/responses/RateLimitError' }
+    delete:
+      tags: [Admin]
+      summary: Cancela una cita conservando su historial
+      security: [{ bearerAuth: [] }]
+      responses:
+        '200': { description: Cita cancelada }
+        '409': { description: Transición de estado no permitida }
+        '429': { $ref: '#/components/responses/RateLimitError' }
+  /admin/appointments/{id}/status:
+    patch:
+      tags: [Admin]
+      summary: Cambia el estado de una cita
+      security: [{ bearerAuth: [] }]
+      parameters:
+        - in: path
+          name: id
+          required: true
+          schema: { type: string, format: uuid }
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [status]
+              properties:
+                status: { $ref: '#/components/schemas/AppointmentStatus' }
+      responses:
+        '200': { description: Estado actualizado }
+        '409': { description: Transición inválida u horario ocupado }
+        '429': { $ref: '#/components/responses/RateLimitError' }
+components:
+  securitySchemes:
+    bearerAuth:
+      type: http
+      scheme: bearer
+      bearerFormat: JWT
+  responses:
+    AuthError:
+      description: Credenciales o JWT inválidos
+    NotFoundError:
+      description: Recurso no encontrado
+    PayloadTooLargeError:
+      description: El cuerpo supera el límite permitido de 20 KB
+      content:
+        application/json:
+          schema: { $ref: '#/components/schemas/ErrorResponse' }
+    RateLimitError:
+      description: Demasiadas solicitudes
+      headers:
+        Retry-After:
+          schema: { type: integer }
+          description: Segundos sugeridos antes de reintentar
+      content:
+        application/json:
+          schema: { $ref: '#/components/schemas/ErrorResponse' }
+    ValidationError:
+      description: Datos inválidos
+      content:
+        application/json:
+          schema: { $ref: '#/components/schemas/ErrorResponse' }
+  schemas:
+    AppointmentStatus:
+      type: string
+      enum: [BOOKED, CANCELLED, COMPLETED]
+    AvailabilitySlot:
+      type: object
+      required: [startsAt, endsAt, localDate, localTime, available]
+      properties:
+        startsAt: { type: string, format: date-time }
+        endsAt: { type: string, format: date-time }
+        localDate: { type: string, format: date }
+        localTime: { type: string, example: '10:00' }
+        available: { type: boolean }
+    CreateAppointment:
+      type: object
+      required: [customerName, phone, startsAt, confirmed]
+      properties:
+        customerName: { type: string, minLength: 2, maxLength: 100 }
+        phone: { type: string, minLength: 7, maxLength: 25 }
+        email: { type: string, format: email, nullable: true }
+        startsAt: { type: string, format: date-time }
+        confirmed: { type: boolean, enum: [true] }
+    UpdateAppointment:
+      type: object
+      minProperties: 1
+      properties:
+        customerName: { type: string, minLength: 2, maxLength: 100 }
+        phone: { type: string, minLength: 7, maxLength: 25 }
+        email: { type: string, format: email, nullable: true }
+        startsAt: { type: string, format: date-time }
+    Appointment:
+      type: object
+      required: [id, customerName, phone, startsAt, endsAt, status, createdAt, updatedAt]
+      properties:
+        id: { type: string, format: uuid }
+        customerName: { type: string }
+        phone: { type: string }
+        email: { type: string, format: email, nullable: true }
+        startsAt: { type: string, format: date-time }
+        endsAt: { type: string, format: date-time }
+        status: { $ref: '#/components/schemas/AppointmentStatus' }
+        createdAt: { type: string, format: date-time }
+        updatedAt: { type: string, format: date-time }
+    AppointmentResponse:
+      type: object
+      properties:
+        data: { $ref: '#/components/schemas/Appointment' }
+        message: { type: string }
+    ErrorResponse:
+      type: object
+      required: [error]
+      properties:
+        error:
+          type: object
+          required: [code, message]
+          properties:
+            code: { type: string }
+            message: { type: string }
+            details: { type: object }
