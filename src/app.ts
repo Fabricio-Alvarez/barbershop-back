@@ -5,6 +5,7 @@ import { randomUUID } from 'node:crypto';
 import cors from 'cors';
 import cookieParser from 'cookie-parser';
 import express from 'express';
+import type { RequestHandler } from 'express';
 import * as helmetModule from 'helmet';
 import hpp from 'hpp';
 import { pinoHttp } from 'pino-http';
@@ -18,7 +19,11 @@ import { errorHandler, notFoundHandler } from './middlewares/error-handler.js';
 import { documentationLimiter, globalApiLimiter } from './middlewares/rate-limit.js';
 import { apiRouter } from './routes/index.js';
 
-const helmet = helmetModule.default;
+type HelmetFactory = (options?: { contentSecurityPolicy?: boolean }) => RequestHandler;
+
+// Vercel's Express builder resolves Helmet's conditional CJS/ESM declaration as a
+// module namespace. The runtime default export is the callable middleware factory.
+const helmet = helmetModule.default as unknown as HelmetFactory;
 const currentDirectory = path.dirname(fileURLToPath(import.meta.url));
 const openApiDocument = YAML.load(path.join(currentDirectory, 'docs', 'openapi.yaml')) as object;
 const allowedOrigins = new Set(
