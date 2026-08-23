@@ -68,4 +68,5 @@ Los controladores procesan HTTP, los servicios contienen las reglas del dominio 
 - Node.js 20.19 o superior. Se recomienda Node.js 22.
 - npm 10 o superior.
 - PostgreSQL 14 o superior.
+```
 
