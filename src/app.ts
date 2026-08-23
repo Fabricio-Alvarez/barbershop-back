@@ -5,7 +5,7 @@ import { randomUUID } from 'node:crypto';
 import cors from 'cors';
 import cookieParser from 'cookie-parser';
 import express from 'express';
-import helmet from 'helmet';
+import * as helmetModule from 'helmet';
 import hpp from 'hpp';
 import { pinoHttp } from 'pino-http';
 import swaggerUi from 'swagger-ui-express';
@@ -18,6 +18,7 @@ import { errorHandler, notFoundHandler } from './middlewares/error-handler.js';
 import { documentationLimiter, globalApiLimiter } from './middlewares/rate-limit.js';
 import { apiRouter } from './routes/index.js';
 
+const helmet = helmetModule.default;
 const currentDirectory = path.dirname(fileURLToPath(import.meta.url));
 const openApiDocument = YAML.load(path.join(currentDirectory, 'docs', 'openapi.yaml')) as object;
 const allowedOrigins = new Set(
@@ -66,3 +67,5 @@ app.use('/api/v1', apiRouter);
 
 app.use(notFoundHandler);
 app.use(errorHandler);
+
+export default app;

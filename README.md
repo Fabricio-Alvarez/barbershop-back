@@ -160,3 +160,33 @@ Vercel, la URL del API debe incluir el prefijo de versión:
 ```dotenv
 VITE_API_URL=https://barbershop-back-z8g9.onrender.com/api/v1
 ```
+
+### Alternativa: backend en Vercel
+
+Vercel ejecuta Express como una única Function y usa `src/app.ts` como punto de
+entrada. El repositorio incluye `vercel.json` para fijar la región `iad1`, limitar
+la ejecución a 30 segundos e incluir el archivo OpenAPI dentro de la función.
+
+Configura en el proyecto de Vercel, como mínimo:
+
+```dotenv
+NODE_ENV=production
+DATABASE_URL=postgresql://...
+JWT_SECRET=...
+FRONTEND_URL=https://www.yarosbarber.online
+CORS_ORIGIN=https://www.yarosbarber.online
+BUSINESS_TIMEZONE=America/Costa_Rica
+```
+
+Las migraciones no deben ejecutarse en cada invocación serverless. Ejecútalas una
+vez contra la base de producción desde un equipo o flujo seguro:
+
+```bash
+npx prisma migrate deploy
+```
+
+Después del despliegue, configura el frontend con la URL asignada al backend:
+
+```dotenv
+VITE_API_URL=https://NOMBRE-BACKEND.vercel.app/api/v1
+```
