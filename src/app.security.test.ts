@@ -58,6 +58,37 @@ describe.sequential('HTTP security', () => {
     expect(response.body.error.code).toBe('ORIGIN_NOT_ALLOWED');
   });
 
+  it('allows the configured frontend origin', async () => {
+    const configuredOrigin = env.FRONTEND_URL ?? env.CORS_ORIGIN?.split(',')[0]?.trim();
+
+    expect(configuredOrigin).toBeDefined();
+
+    const response = await request(app)
+      .get('/api/v1/does-not-exist')
+      .set('Origin', configuredOrigin!);
+
+    expect(response.status).toBe(404);
+    expect(response.headers['access-control-allow-origin']).toBe(configuredOrigin);
+    expect(response.headers.vary).toContain('Origin');
+  });
+
+  it('answers a valid CORS preflight request', async () => {
+    const configuredOrigin = env.FRONTEND_URL ?? env.CORS_ORIGIN?.split(',')[0]?.trim();
+
+    expect(configuredOrigin).toBeDefined();
+
+    const response = await request(app)
+      .options('/api/v1/appointments')
+      .set('Origin', configuredOrigin!)
+      .set('Access-Control-Request-Method', 'POST')
+      .set('Access-Control-Request-Headers', 'content-type');
+
+    expect(response.status).toBe(204);
+    expect(response.headers['access-control-allow-origin']).toBe(configuredOrigin);
+    expect(response.headers['access-control-allow-methods']).toContain('POST');
+    expect(response.headers['access-control-allow-headers']).toContain('Content-Type');
+  });
+
   it('requires a JWT on administration endpoints', async () => {
     const response = await request(app).get('/api/v1/admin/appointments');
 

@@ -96,4 +96,36 @@ Configura `.env`:
 ```dotenv
 NODE_ENV=development
 PORT=3000
+DATABASE_URL=postgresql://postgres:postgres@localhost:5432/barbershop?schema=public
+JWT_SECRET=change-this-to-a-random-secret-with-at-least-32-characters
+JWT_EXPIRES_IN=2h
+FRONTEND_URL=http://localhost:5173
+CORS_ORIGIN=http://localhost:5173
+BUSINESS_TIMEZONE=America/Costa_Rica
+```
 
+## CORS y conexión con el frontend
+
+`FRONTEND_URL` define el dominio principal autorizado. `CORS_ORIGIN` permite declarar
+orígenes adicionales separados por comas. Todos se comparan de forma exacta; no se
+aceptan rutas, credenciales en la URL ni comodines de Vercel.
+
+En Render configura producción así:
+
+```dotenv
+NODE_ENV=production
+FRONTEND_URL=https://barbershop-front-ruby.vercel.app
+CORS_ORIGIN=https://barbershop-front-ruby.vercel.app
+```
+
+No agregues `/` al final. Los dominios temporales de cada preview de Vercel quedan
+bloqueados a menos que se añadan explícitamente a `CORS_ORIGIN`. El frontend usa un
+JWT Bearer en el encabezado `Authorization`, por lo que CORS no habilita credenciales
+basadas en cookies.
+
+Después de modificar estas variables en Render, realiza un nuevo despliegue. En
+Vercel, la URL del API debe incluir el prefijo de versión:
+
+```dotenv
+VITE_API_URL=https://barbershop-back-z8g9.onrender.com/api/v1
+```
