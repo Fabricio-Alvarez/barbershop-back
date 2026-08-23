@@ -72,6 +72,11 @@ paths:
     post:
       tags: [Auth]
       summary: Autentica un administrador
+      parameters:
+        - in: header
+          name: X-CSRF-Token
+          required: true
+          schema: { type: string, enum: ['1'] }
       requestBody:
         required: true
         content:
@@ -84,9 +89,38 @@ paths:
                 password: { type: string, format: password }
       responses:
         '200':
-          description: JWT y perfil del administrador
+          description: Access token y perfil. El refresh token se entrega como cookie HttpOnly.
         '401': { $ref: '#/components/responses/AuthError' }
+        '403': { $ref: '#/components/responses/CsrfError' }
         '413': { $ref: '#/components/responses/PayloadTooLargeError' }
+        '429': { $ref: '#/components/responses/RateLimitError' }
+  /auth/refresh:
+    post:
+      tags: [Auth]
+      summary: Rota el refresh token y emite un access token nuevo
+      description: Requiere la cookie HttpOnly de sesión y el encabezado X-CSRF-Token.
+      parameters:
+        - in: header
+          name: X-CSRF-Token
+          required: true
+          schema: { type: string, enum: ['1'] }
+      responses:
+        '200': { description: Access token nuevo y perfil del administrador }
+        '401': { $ref: '#/components/responses/AuthError' }
+        '403': { $ref: '#/components/responses/CsrfError' }
+        '429': { $ref: '#/components/responses/RateLimitError' }
+  /auth/logout:
+    post:
+      tags: [Auth]
+      summary: Revoca la familia de sesión y elimina la cookie
+      parameters:
+        - in: header
+          name: X-CSRF-Token
+          required: true
+          schema: { type: string, enum: ['1'] }
+      responses:
+        '204': { description: Sesión cerrada }
+        '403': { $ref: '#/components/responses/CsrfError' }
         '429': { $ref: '#/components/responses/RateLimitError' }
   /auth/me:
     get:
@@ -189,6 +223,8 @@ components:
   responses:
     AuthError:
       description: Credenciales o JWT inválidos
+    CsrfError:
+      description: Falta el encabezado requerido para proteger la operación contra CSRF
     NotFoundError:
       description: Recurso no encontrado
     PayloadTooLargeError:

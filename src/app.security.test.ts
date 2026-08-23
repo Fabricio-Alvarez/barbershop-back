@@ -69,6 +69,7 @@ describe.sequential('HTTP security', () => {
 
     expect(response.status).toBe(404);
     expect(response.headers['access-control-allow-origin']).toBe(configuredOrigin);
+    expect(response.headers['access-control-allow-credentials']).toBe('true');
     expect(response.headers.vary).toContain('Origin');
   });
 
@@ -81,12 +82,27 @@ describe.sequential('HTTP security', () => {
       .options('/api/v1/appointments')
       .set('Origin', configuredOrigin!)
       .set('Access-Control-Request-Method', 'POST')
-      .set('Access-Control-Request-Headers', 'content-type');
+      .set('Access-Control-Request-Headers', 'content-type,x-csrf-token');
 
     expect(response.status).toBe(204);
     expect(response.headers['access-control-allow-origin']).toBe(configuredOrigin);
     expect(response.headers['access-control-allow-methods']).toContain('POST');
     expect(response.headers['access-control-allow-headers']).toContain('Content-Type');
+    expect(response.headers['access-control-allow-headers']).toContain('X-CSRF-Token');
+  });
+
+  it('rejects a session mutation without the CSRF protection header', async () => {
+    const response = await request(app).post('/api/v1/auth/refresh');
+
+    expect(response.status).toBe(403);
+    expect(response.body.error.code).toBe('CSRF_VALIDATION_FAILED');
+  });
+
+  it('rejects refresh when the HttpOnly cookie is missing', async () => {
+    const response = await request(app).post('/api/v1/auth/refresh').set('X-CSRF-Token', '1');
+
+    expect(response.status).toBe(401);
+    expect(response.body.error.code).toBe('INVALID_REFRESH_TOKEN');
   });
 
   it('requires a JWT on administration endpoints', async () => {
@@ -108,6 +124,21 @@ describe.sequential('HTTP security', () => {
   it('rejects a validly signed JWT that uses a non-approved algorithm', async () => {
     const token = jwt.sign({ email: 'admin@example.com' }, env.JWT_SECRET, {
       algorithm: 'HS384',
+      subject: '00000000-0000-4000-8000-000000000001',
+      issuer: 'barbershop-api',
+      audience: 'barbershop-admin',
+    });
+    const response = await request(app)
+      .get('/api/v1/admin/appointments')
+      .set('Authorization', `Bearer ${token}`);
+
+    expect(response.status).toBe(401);
+    expect(response.body.error.code).toBe('INVALID_TOKEN');
+  });
+
+  it('rejects a correctly signed JWT that is not identified as an access token', async () => {
+    const token = jwt.sign({ email: 'admin@example.com' }, env.JWT_SECRET, {
+      algorithm: 'HS256',
       subject: '00000000-0000-4000-8000-000000000001',
       issuer: 'barbershop-api',
       audience: 'barbershop-admin',

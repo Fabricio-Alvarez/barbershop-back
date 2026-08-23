@@ -38,7 +38,8 @@ const envSchema = z
     PORT: z.coerce.number().int().positive().default(3000),
     DATABASE_URL: z.string().url(),
     JWT_SECRET: z.string().min(32, 'JWT_SECRET must contain at least 32 characters'),
-    JWT_EXPIRES_IN: z.string().default('2h'),
+    JWT_EXPIRES_IN: z.string().default('15m'),
+    REFRESH_TOKEN_TTL_DAYS: z.coerce.number().int().min(1).max(90).default(30),
     FRONTEND_URL: httpOriginSchema.optional(),
     CORS_ORIGIN: corsOriginListSchema.optional(),
     BUSINESS_TIMEZONE: z.string().default('America/Costa_Rica'),
@@ -46,6 +47,7 @@ const envSchema = z
     AVAILABILITY_RATE_LIMIT_MAX: z.coerce.number().int().positive().default(120),
     BOOKING_RATE_LIMIT_MAX: z.coerce.number().int().positive().default(10),
     LOGIN_RATE_LIMIT_MAX: z.coerce.number().int().positive().default(10),
+    REFRESH_RATE_LIMIT_MAX: z.coerce.number().int().positive().default(60),
     ADMIN_RATE_LIMIT_MAX: z.coerce.number().int().positive().default(300),
   })
   .superRefine((configuration, context) => {

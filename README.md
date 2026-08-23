@@ -98,7 +98,8 @@ NODE_ENV=development
 PORT=3000
 DATABASE_URL=postgresql://postgres:postgres@localhost:5432/barbershop?schema=public
 JWT_SECRET=change-this-to-a-random-secret-with-at-least-32-characters
-JWT_EXPIRES_IN=2h
+JWT_EXPIRES_IN=15m
+REFRESH_TOKEN_TTL_DAYS=30
 FRONTEND_URL=http://localhost:5173
 CORS_ORIGIN=http://localhost:5173
 BUSINESS_TIMEZONE=America/Costa_Rica
@@ -120,8 +121,38 @@ CORS_ORIGIN=https://barbershop-front-ruby.vercel.app
 
 No agregues `/` al final. Los dominios temporales de cada preview de Vercel quedan
 bloqueados a menos que se añadan explícitamente a `CORS_ORIGIN`. El frontend usa un
-JWT Bearer en el encabezado `Authorization`, por lo que CORS no habilita credenciales
-basadas en cookies.
+access token JWT Bearer en `Authorization` y una cookie HttpOnly para renovar la
+sesión. Por ello, CORS permite credenciales únicamente para los orígenes exactos
+configurados.
+
+## Sesiones administrativas
+
+- El access token JWT dura 15 minutos por defecto y nunca se persiste en el navegador.
+- El refresh token es opaco, aleatorio y se guarda exclusivamente en una cookie
+  `HttpOnly`, `Secure` y `SameSite=None` en producción.
+- PostgreSQL conserva solamente el hash SHA-256 del refresh token.
+- Cada renovación rota el token. Intentar reutilizar uno anterior revoca toda su
+  familia de sesión.
+- `POST /auth/logout` revoca la sesión en PostgreSQL y elimina la cookie.
+- Login, refresh y logout requieren `X-CSRF-Token: 1`; al ser un encabezado no simple,
+  el navegador exige un preflight CORS aprobado antes de enviar la operación.
+- Las cookies de producción se marcan `Partitioned` para mejorar compatibilidad con
+  el despliegue Vercel → Render. Para máxima compatibilidad se recomienda usar
+  dominios propios del mismo sitio, por ejemplo `app.example.com` y `api.example.com`.
+
+Aplica las migraciones antes de iniciar la nueva versión:
+
+```bash
+npx prisma migrate deploy
+```
+
+Variables adicionales de producción:
+
+```dotenv
+JWT_EXPIRES_IN=15m
+REFRESH_TOKEN_TTL_DAYS=30
+REFRESH_RATE_LIMIT_MAX=60
+```
 
 Después de modificar estas variables en Render, realiza un nuevo despliegue. En
 Vercel, la URL del API debe incluir el prefijo de versión:

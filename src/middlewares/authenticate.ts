@@ -7,6 +7,7 @@ import { AppError } from '../errors/app-error.js';
 interface JwtPayload {
   sub: string;
   email: string;
+  tokenType: string;
 }
 
 export const authenticate: RequestHandler = (request, _response, next) => {
@@ -23,6 +24,15 @@ export const authenticate: RequestHandler = (request, _response, next) => {
       issuer: 'barbershop-api',
       audience: 'barbershop-admin',
     }) as JwtPayload;
+
+    if (
+      payload.tokenType !== 'access' ||
+      typeof payload.sub !== 'string' ||
+      typeof payload.email !== 'string'
+    ) {
+      throw new Error('Unexpected token payload');
+    }
+
     request.admin = { id: payload.sub, email: payload.email };
     next();
   } catch {

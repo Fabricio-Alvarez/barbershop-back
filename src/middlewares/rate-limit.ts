@@ -39,6 +39,12 @@ export const loginLimiter = rateLimit({
   limit: env.LOGIN_RATE_LIMIT_MAX,
 });
 
+export const refreshLimiter = rateLimit({
+  ...commonOptions,
+  windowMs: 15 * 60 * 1000,
+  limit: env.REFRESH_RATE_LIMIT_MAX,
+});
+
 export const adminLimiter = rateLimit({
   ...commonOptions,
   windowMs: 15 * 60 * 1000,

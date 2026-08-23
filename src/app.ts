@@ -3,6 +3,7 @@ import { fileURLToPath } from 'node:url';
 import { randomUUID } from 'node:crypto';
 
 import cors from 'cors';
+import cookieParser from 'cookie-parser';
 import express from 'express';
 import helmet from 'helmet';
 import hpp from 'hpp';
@@ -50,11 +51,13 @@ app.use(
       return callback(new AppError(403, 'ORIGIN_NOT_ALLOWED', 'Origen no permitido por CORS.'));
     },
     methods: ['GET', 'POST', 'PATCH', 'DELETE', 'OPTIONS'],
-    allowedHeaders: ['Authorization', 'Content-Type'],
+    allowedHeaders: ['Authorization', 'Content-Type', 'X-CSRF-Token'],
     exposedHeaders: ['X-Request-ID'],
     maxAge: 86_400,
+    credentials: true,
   }),
 );
+app.use(cookieParser());
 app.use(express.json({ limit: '20kb' }));
 app.use(hpp());
 
